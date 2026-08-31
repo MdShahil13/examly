@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
+
 from schemas.test import TestCreate
 from database import get_db
 from models.test import Test
+
 
 router = APIRouter()
 
@@ -12,7 +15,12 @@ def create_test(
     test: TestCreate,
     db: Session = Depends(get_db)
 ):
-    new_test = Test(title=test.title)
+    new_test = Test(
+        title=test.title,
+        exam_type=test.exam_type,
+        subject=test.subject,
+        duration_minutes=test.duration_minutes
+    )
 
     db.add(new_test)
     db.commit()
@@ -20,11 +28,59 @@ def create_test(
 
     return {
         "id": new_test.id,
-        "title": new_test.title
+        "title": new_test.title,
+        "exam_type": new_test.exam_type,
+        "subject": new_test.subject,
+        "duration_minutes": new_test.duration_minutes
     }
 
-@router.get("/tests")
-def get_tests(db: Session = Depends(get_db)):
-    tests = db.query(Test).all()
 
-    return tests
+@router.get("/tests")
+def get_tests(
+    exam_type: str | None = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(Test)
+
+    # JEE students see:
+    # JEE + COMMON
+    #
+    # NEET students see:
+    # NEET + COMMON
+    #
+    # COMMON students/tests are available to both.
+    if exam_type:
+        query = query.filter(
+            or_(
+                Test.exam_type == exam_type,
+                Test.exam_type == "COMMON"
+            )
+        )
+
+    return query.all()
+
+
+@router.get("/tests/{test_id}")
+def get_test(
+    test_id: int,
+    db: Session = Depends(get_db)
+):
+    test = (
+        db.query(Test)
+        .filter(Test.id == test_id)
+        .first()
+    )
+
+    if not test:
+        raise HTTPException(
+            status_code=404,
+            detail="Test not found"
+        )
+
+    return {
+        "id": test.id,
+        "title": test.title,
+        "exam_type": test.exam_type,
+        "subject": test.subject,
+        "duration_minutes": test.duration_minutes
+    }

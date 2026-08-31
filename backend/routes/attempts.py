@@ -5,6 +5,7 @@ from database import get_db
 
 from models.test import Test
 from models.attempt import Attempt
+from models.student import Student
 from models.question import Question
 from models.option import Option
 from models.answer import Answer
@@ -24,7 +25,10 @@ def create_attempt(
     attempt: AttemptCreate,
     db: Session = Depends(get_db)
 ):
+    # -----------------------------------------------------
     # Check whether test exists
+    # -----------------------------------------------------
+
     test = (
         db.query(Test)
         .filter(Test.id == attempt.test_id)
@@ -37,9 +41,35 @@ def create_attempt(
             detail="Test not found"
         )
 
-    # Create new attempt
+    # -----------------------------------------------------
+    # Check whether student exists
+    # -----------------------------------------------------
+
+    if attempt.student_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="student_id is required"
+        )
+
+    student = (
+        db.query(Student)
+        .filter(Student.id == attempt.student_id)
+        .first()
+    )
+
+    if not student:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found"
+        )
+
+    # -----------------------------------------------------
+    # Create attempt
+    # -----------------------------------------------------
+
     new_attempt = Attempt(
-        test_id=attempt.test_id
+        test_id=attempt.test_id,
+        student_id=attempt.student_id
     )
 
     db.add(new_attempt)
@@ -49,6 +79,7 @@ def create_attempt(
     return {
         "id": new_attempt.id,
         "test_id": new_attempt.test_id,
+        "student_id": new_attempt.student_id,
         "started_at": new_attempt.started_at,
         "status": new_attempt.status
     }
@@ -63,7 +94,6 @@ def get_attempt(
     attempt_id: int,
     db: Session = Depends(get_db)
 ):
-    # Find attempt
     attempt = (
         db.query(Attempt)
         .filter(Attempt.id == attempt_id)
@@ -76,7 +106,6 @@ def get_attempt(
             detail="Attempt not found"
         )
 
-    # Get all questions belonging to this test
     questions = (
         db.query(Question)
         .filter(Question.test_id == attempt.test_id)
@@ -87,7 +116,6 @@ def get_attempt(
 
     for question in questions:
 
-        # Get options for the question
         options = (
             db.query(Option)
             .filter(Option.question_id == question.id)
@@ -113,6 +141,7 @@ def get_attempt(
     return {
         "attempt_id": attempt.id,
         "test_id": attempt.test_id,
+        "student_id": attempt.student_id,
         "started_at": attempt.started_at,
         "status": attempt.status,
         "questions": result
@@ -120,7 +149,7 @@ def get_attempt(
 
 
 # =========================================================
-# GET FINAL RESULT
+# GET FINAL RESULT + QUESTION REVIEW
 # =========================================================
 
 @router.get("/attempts/{attempt_id}/result")
@@ -146,7 +175,7 @@ def get_attempt_result(
         )
 
     # -----------------------------------------------------
-    # Result available only after submission
+    # Result only after submission
     # -----------------------------------------------------
 
     if attempt.status != "submitted":
@@ -156,7 +185,7 @@ def get_attempt_result(
         )
 
     # -----------------------------------------------------
-    # Get all questions for this test
+    # Get questions
     # -----------------------------------------------------
 
     questions = (
@@ -166,7 +195,7 @@ def get_attempt_result(
     )
 
     # -----------------------------------------------------
-    # Get only this student's answers
+    # Get student's answers
     # -----------------------------------------------------
 
     answers = (
@@ -175,7 +204,6 @@ def get_attempt_result(
         .all()
     )
 
-    # Map question_id -> answer
     answer_map = {
         answer.question_id: answer
         for answer in answers
@@ -192,24 +220,69 @@ def get_attempt_result(
     score = 0
     total_marks = 0
 
+    # New question-by-question result
+    question_results = []
+
     # =====================================================
     # CHECK EVERY QUESTION
     # =====================================================
 
     for question in questions:
 
-        # Add question marks to maximum marks
         total_marks += question.marks
 
-        # Get student's answer
         student_answer = answer_map.get(question.id)
 
-        # -------------------------------------------------
+        # =================================================
         # UNANSWERED
-        # -------------------------------------------------
+        # =================================================
 
         if not student_answer:
+
             unanswered_questions += 1
+
+            question_results.append({
+                "question_id": question.id,
+                "question_text": question.question_text,
+                "question_type": question.question_type,
+
+                "your_answer": None,
+                "correct_answer": None,
+
+                "is_answered": False,
+                "is_correct": False,
+
+                "marks": question.marks,
+                "marks_obtained": 0
+            })
+
+            # For unanswered questions we still need
+            # to show the correct answer.
+
+            if question.question_type == "mcq":
+
+                correct_option = (
+                    db.query(Option)
+                    .filter(
+                        Option.question_id == question.id,
+                        Option.is_correct == True
+                    )
+                    .first()
+                )
+
+                if correct_option:
+
+                    question_results[-1]["correct_answer"] = {
+                        "option_id": correct_option.id,
+                        "option_text": correct_option.option_text
+                    }
+
+            elif question.question_type == "numerical":
+
+                question_results[-1]["correct_answer"] = (
+                    question.correct_answer
+                )
+
             continue
 
         # =================================================
@@ -218,7 +291,8 @@ def get_attempt_result(
 
         if question.question_type == "mcq":
 
-            option = (
+            # Student selected option
+            selected_option = (
                 db.query(Option)
                 .filter(
                     Option.id == student_answer.option_id,
@@ -227,22 +301,62 @@ def get_attempt_result(
                 .first()
             )
 
-            # Correct MCQ
-            if option and option.is_correct:
+            # Correct option
+            correct_option = (
+                db.query(Option)
+                .filter(
+                    Option.question_id == question.id,
+                    Option.is_correct == True
+                )
+                .first()
+            )
+
+            is_correct = (
+                selected_option is not None
+                and selected_option.is_correct
+            )
+
+            if is_correct:
 
                 correct_answers += 1
-
-                # + marks
                 score += question.marks
+                marks_obtained = question.marks
 
-            # Wrong MCQ
             else:
 
                 wrong_answers += 1
-
-                # Negative marking
-                # -1 for wrong MCQ
                 score -= 1
+                marks_obtained = -1
+
+            question_results.append({
+                "question_id": question.id,
+                "question_text": question.question_text,
+                "question_type": question.question_type,
+
+                "your_answer": (
+                    {
+                        "option_id": selected_option.id,
+                        "option_text": selected_option.option_text
+                    }
+                    if selected_option
+                    else None
+                ),
+
+                "correct_answer": (
+                    {
+                        "option_id": correct_option.id,
+                        "option_text": correct_option.option_text
+                    }
+                    if correct_option
+                    else None
+                ),
+
+                "is_answered": True,
+                "is_correct": is_correct,
+
+                "marks": question.marks,
+                "marks_obtained": marks_obtained
+            })
 
         # =================================================
         # NUMERICAL
@@ -253,26 +367,37 @@ def get_attempt_result(
             student_value = student_answer.answer_value
             correct_value = question.correct_answer
 
-            # Correct numerical answer
-            if (
+            is_correct = (
                 student_value is not None
                 and correct_value is not None
                 and student_value.strip() == correct_value.strip()
-            ):
+            )
+
+            if is_correct:
 
                 correct_answers += 1
-
-                # + marks
                 score += question.marks
+                marks_obtained = question.marks
 
-            # Wrong numerical answer
             else:
 
                 wrong_answers += 1
+                marks_obtained = 0
 
-                # IMPORTANT:
-                # Numerical wrong answer has NO negative marking
-                score += 0
+            question_results.append({
+                "question_id": question.id,
+                "question_text": question.question_text,
+                "question_type": question.question_type,
+
+                "your_answer": student_value,
+                "correct_answer": correct_value,
+
+                "is_answered": True,
+                "is_correct": is_correct,
+
+                "marks": question.marks,
+                "marks_obtained": marks_obtained
+            })
 
     # =====================================================
     # FINAL COUNTS
@@ -304,6 +429,7 @@ def get_attempt_result(
     return {
         "attempt_id": attempt.id,
         "test_id": attempt.test_id,
+        "student_id": attempt.student_id,
 
         "total_questions": total_questions,
         "answered_questions": answered_questions,
@@ -317,5 +443,8 @@ def get_attempt_result(
         "percentage": percentage,
 
         "status": attempt.status,
-        "submitted_at": attempt.submitted_at
+        "submitted_at": attempt.submitted_at,
+
+        # NEW
+        "question_results": question_results
     }

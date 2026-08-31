@@ -7,7 +7,17 @@ from database import Base
 class Attempt(Base):
     __tablename__ = "attempts"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    student_id = Column(
+        Integer,
+        ForeignKey("students.id"),
+        nullable=True
+    )
 
     test_id = Column(
         Integer,
@@ -21,6 +31,11 @@ class Attempt(Base):
         nullable=False
     )
 
+    deadline = Column(
+        DateTime,
+        nullable=True
+    )
+
     status = Column(
         String,
         default="in_progress",
@@ -30,4 +45,10 @@ class Attempt(Base):
     submitted_at = Column(
         DateTime,
         nullable=True
+    )
+
+    warning_count = Column(
+        Integer,
+        default=0,
+        nullable=False
     )

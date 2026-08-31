@@ -7,6 +7,7 @@ import Exam from "./pages/Exam"
 import Result from "./pages/Result"
 import ExamSelection from "./pages/ExamSelection"
 import MockTests from "./pages/MockTests"
+import Login from "./pages/Login"
 
 function App() {
   return (
@@ -45,6 +46,8 @@ function App() {
           path="/result"
           element={<Result />}
         />
+
+        <Route path="/login" element={<Login />} />
 
       </Routes>
 
