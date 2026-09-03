@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+import random
 
 from database import get_db
 
@@ -83,12 +84,67 @@ def create_attempt(
         )
 
     # -----------------------------------------------------
+    # GET ALL QUESTIONS
+    # -----------------------------------------------------
+
+    questions = (
+        db.query(Question)
+        .filter(Question.test_id == attempt.test_id)
+        .all()
+    )
+
+    # -----------------------------------------------------
+    # CREATE RANDOM QUESTION ORDER
+    # -----------------------------------------------------
+
+    question_ids = [
+        question.id
+        for question in questions
+    ]
+
+    random.shuffle(question_ids)
+
+    # -----------------------------------------------------
+    # CREATE RANDOM OPTION ORDER
+    #
+    # Example:
+    #
+    # {
+    #     "1": [3, 1, 4, 2],
+    #     "3": [6, 8, 5, 7]
+    # }
+    #
+    # Question ID -> shuffled option IDs
+    # -----------------------------------------------------
+
+    option_order = {}
+
+    for question in questions:
+
+        options = (
+            db.query(Option)
+            .filter(Option.question_id == question.id)
+            .all()
+        )
+
+        option_ids = [
+            option.id
+            for option in options
+        ]
+
+        random.shuffle(option_ids)
+
+        option_order[str(question.id)] = option_ids
+
+    # -----------------------------------------------------
     # Create attempt
     # -----------------------------------------------------
 
     new_attempt = Attempt(
         test_id=attempt.test_id,
-        student_id=attempt.student_id
+        student_id=attempt.student_id,
+        question_order=question_ids,
+        option_order=option_order
     )
 
     db.add(new_attempt)
@@ -125,21 +181,102 @@ def get_attempt(
             detail="Attempt not found"
         )
 
+    # -----------------------------------------------------
+    # Get questions
+    # -----------------------------------------------------
+
     questions = (
         db.query(Question)
         .filter(Question.test_id == attempt.test_id)
         .all()
     )
 
+    # -----------------------------------------------------
+    # Create lookup by question ID
+    # -----------------------------------------------------
+
+    question_map = {
+        question.id: question
+        for question in questions
+    }
+
+    # -----------------------------------------------------
+    # Use saved random question order
+    # -----------------------------------------------------
+
+    ordered_questions = []
+
+    if attempt.question_order:
+
+        for question_id in attempt.question_order:
+
+            question = question_map.get(question_id)
+
+            if question:
+                ordered_questions.append(question)
+
+    else:
+        # -------------------------------------------------
+        # Fallback for old attempts
+        # -------------------------------------------------
+
+        ordered_questions = questions
+
+    # -----------------------------------------------------
+    # Build response
+    # -----------------------------------------------------
+
     result = []
 
-    for question in questions:
+    for question in ordered_questions:
 
         options = (
             db.query(Option)
             .filter(Option.question_id == question.id)
             .all()
         )
+
+        # -------------------------------------------------
+        # Create lookup by option ID
+        # -------------------------------------------------
+
+        option_map = {
+            option.id: option
+            for option in options
+        }
+
+        # -------------------------------------------------
+        # Use saved random option order
+        # -------------------------------------------------
+
+        ordered_options = []
+
+        if attempt.option_order:
+
+            saved_option_order = (
+                attempt.option_order.get(str(question.id), [])
+            )
+
+            for option_id in saved_option_order:
+
+                option = option_map.get(option_id)
+
+                if option:
+                    ordered_options.append(option)
+
+            # -------------------------------------------------
+            # Safety fallback
+            # -------------------------------------------------
+
+            if len(ordered_options) != len(options):
+                ordered_options = options
+
+        else:
+            # -------------------------------------------------
+            # Fallback for old attempts
+            # -------------------------------------------------
+
+            ordered_options = options
 
         result.append({
             "id": question.id,
@@ -153,7 +290,7 @@ def get_attempt(
                     "id": option.id,
                     "option_text": option.option_text
                 }
-                for option in options
+                for option in ordered_options
             ]
         })
 

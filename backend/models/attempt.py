@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, DateTime, ForeignKey, String
+from sqlalchemy import Column, Integer, DateTime, ForeignKey, String, JSON
 from datetime import datetime
 
 from database import Base
@@ -51,4 +51,22 @@ class Attempt(Base):
         Integer,
         default=0,
         nullable=False
+    )
+
+    # =========================================================
+    # RANDOM QUESTION ORDER
+    # =========================================================
+
+    question_order = Column(
+        JSON,
+        nullable=True
+    )
+
+    # =========================================================
+    # RANDOM OPTION ORDER
+    # =========================================================
+
+    option_order = Column(
+        JSON,
+        nullable=True
     )
