@@ -64,6 +64,25 @@ def create_attempt(
         )
 
     # -----------------------------------------------------
+    # ONE ATTEMPT PER STUDENT PER TEST
+    # -----------------------------------------------------
+
+    existing_attempt = (
+        db.query(Attempt)
+        .filter(
+            Attempt.student_id == attempt.student_id,
+            Attempt.test_id == attempt.test_id
+        )
+        .first()
+    )
+
+    if existing_attempt:
+        raise HTTPException(
+            status_code=400,
+            detail="You have already attempted this test."
+        )
+
+    # -----------------------------------------------------
     # Create attempt
     # -----------------------------------------------------
 
@@ -220,7 +239,6 @@ def get_attempt_result(
     score = 0
     total_marks = 0
 
-    # New question-by-question result
     question_results = []
 
     # =====================================================
@@ -256,8 +274,9 @@ def get_attempt_result(
                 "marks_obtained": 0
             })
 
-            # For unanswered questions we still need
-            # to show the correct answer.
+            # -------------------------------------------------
+            # Show correct answer for unanswered MCQ
+            # -------------------------------------------------
 
             if question.question_type == "mcq":
 
@@ -277,6 +296,10 @@ def get_attempt_result(
                         "option_text": correct_option.option_text
                     }
 
+            # -------------------------------------------------
+            # Show correct numerical answer
+            # -------------------------------------------------
+
             elif question.question_type == "numerical":
 
                 question_results[-1]["correct_answer"] = (
@@ -291,7 +314,10 @@ def get_attempt_result(
 
         if question.question_type == "mcq":
 
+            # -------------------------------------------------
             # Student selected option
+            # -------------------------------------------------
+
             selected_option = (
                 db.query(Option)
                 .filter(
@@ -301,7 +327,10 @@ def get_attempt_result(
                 .first()
             )
 
+            # -------------------------------------------------
             # Correct option
+            # -------------------------------------------------
+
             correct_option = (
                 db.query(Option)
                 .filter(
@@ -445,6 +474,5 @@ def get_attempt_result(
         "status": attempt.status,
         "submitted_at": attempt.submitted_at,
 
-        # NEW
         "question_results": question_results
     }

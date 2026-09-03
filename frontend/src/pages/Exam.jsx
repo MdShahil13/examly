@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
+
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   getApiError,
@@ -6,6 +7,8 @@ import {
   saveAnswer,
   submitAnswers,
 } from "../api/client"
+
+const MAX_FULLSCREEN_VIOLATIONS = 5
 
 function Exam() {
   const location = useLocation()
@@ -33,6 +36,33 @@ function Exam() {
   }
 
   const studentId = student?.id
+    // =========================================================
+  // DISABLE COPY / PASTE / CUT
+  // =========================================================
+
+  useEffect(() => {
+    function handleCopy(event) {
+      event.preventDefault()
+    }
+
+    function handlePaste(event) {
+      event.preventDefault()
+    }
+
+    function handleCut(event) {
+      event.preventDefault()
+    }
+
+    document.addEventListener("copy", handleCopy)
+    document.addEventListener("paste", handlePaste)
+    document.addEventListener("cut", handleCut)
+
+    return () => {
+      document.removeEventListener("copy", handleCopy)
+      document.removeEventListener("paste", handlePaste)
+      document.removeEventListener("cut", handleCut)
+    }
+  }, [])
 
   // =========================================================
   // STATE
@@ -45,6 +75,20 @@ function Exam() {
   const [savingQuestionId, setSavingQuestionId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
+
+  // =========================================================
+  // FULLSCREEN SECURITY
+  // =========================================================
+
+  const [isFullscreen, setIsFullscreen] = useState(
+    Boolean(document.fullscreenElement)
+  )
+
+  const [fullscreenViolations, setFullscreenViolations] =
+    useState(0)
+
+  const violationCountRef = useRef(0)
+  const autoSubmittingRef = useRef(false)
 
   // =========================================================
   // LOAD ATTEMPT
@@ -179,6 +223,186 @@ function Exam() {
       ).length,
     [answers]
   )
+
+  // =========================================================
+  // ENTER FULLSCREEN
+  // =========================================================
+
+  async function enterFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen()
+      }
+    } catch (err) {
+      console.error(
+        "Unable to enter fullscreen:",
+        err
+      )
+    }
+  }
+
+  // =========================================================
+  // AUTO SUBMIT
+  // =========================================================
+
+  async function autoSubmitExam() {
+    if (
+      autoSubmittingRef.current ||
+      submitting ||
+      !attemptId ||
+      !studentId
+    ) {
+      return
+    }
+
+    autoSubmittingRef.current = true
+
+    try {
+      setSubmitting(true)
+      setError("")
+
+      // -----------------------------------------------------
+      // Save current numerical answer first
+      // -----------------------------------------------------
+
+      if (
+        question?.question_type ===
+        "numerical"
+      ) {
+        const currentAnswer =
+          answers[question.id]
+
+        if (isAnswerFilled(currentAnswer)) {
+          await persistAnswer(currentAnswer)
+        }
+      }
+
+      // -----------------------------------------------------
+      // Collect latest answers
+      // -----------------------------------------------------
+
+      const filledAnswers = Object.values(answers)
+        .filter(isAnswerFilled)
+        .map(
+          ({
+            question_id,
+            option_id,
+            answer_value,
+          }) => ({
+            question_id,
+            option_id,
+            answer_value,
+          })
+        )
+
+      // -----------------------------------------------------
+      // Submit exam
+      // -----------------------------------------------------
+
+      await submitAnswers(
+        attemptId,
+        filledAnswers
+      )
+
+      // -----------------------------------------------------
+      // Auto submitted -> Dashboard
+      // -----------------------------------------------------
+
+      navigate("/dashboard", {
+        replace: true,
+      })
+
+    } catch (err) {
+      autoSubmittingRef.current = false
+
+      setError(
+        getApiError(
+          err,
+          "Unable to automatically submit exam"
+        )
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // =========================================================
+  // FULLSCREEN CHANGE DETECTION
+  // =========================================================
+
+  useEffect(() => {
+    if (!attempt) {
+      return
+    }
+
+    function handleFullscreenChange() {
+      const fullscreenActive =
+        Boolean(document.fullscreenElement)
+
+      setIsFullscreen(fullscreenActive)
+
+      // -----------------------------------------------------
+      // Entered fullscreen
+      // -----------------------------------------------------
+
+      if (fullscreenActive) {
+        return
+      }
+
+      // -----------------------------------------------------
+      // Ignore if exam is already being submitted
+      // -----------------------------------------------------
+
+      if (
+        submitting ||
+        autoSubmittingRef.current
+      ) {
+        return
+      }
+
+      // -----------------------------------------------------
+      // Fullscreen was exited
+      // This counts as ONE violation
+      // -----------------------------------------------------
+
+      violationCountRef.current += 1
+
+      const newViolationCount =
+        violationCountRef.current
+
+      setFullscreenViolations(
+        newViolationCount
+      )
+
+      // -----------------------------------------------------
+      // 5th violation -> AUTO SUBMIT
+      // -----------------------------------------------------
+
+      if (
+        newViolationCount >=
+        MAX_FULLSCREEN_VIOLATIONS
+      ) {
+        autoSubmitExam()
+      }
+    }
+
+    document.addEventListener(
+      "fullscreenchange",
+      handleFullscreenChange
+    )
+
+    return () => {
+      document.removeEventListener(
+        "fullscreenchange",
+        handleFullscreenChange
+      )
+    }
+  }, [
+    attempt,
+    submitting,
+    question,
+    answers,
+  ])
 
   // =========================================================
   // SAVE ANSWER
@@ -409,6 +633,64 @@ function Exam() {
   }
 
   // =========================================================
+  // FULLSCREEN REQUIRED SCREEN
+  // =========================================================
+
+  if (!isFullscreen) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f9fc] px-6 text-gray-900">
+
+        <div className="card w-full max-w-lg p-10 text-center">
+
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-3xl">
+            🔒
+          </div>
+
+          <h1 className="text-2xl font-bold text-gray-900">
+            Fullscreen Required
+          </h1>
+
+          <p className="mt-3 text-gray-600">
+            You must stay in fullscreen mode
+            while taking this examination.
+          </p>
+
+          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-800">
+
+            <p className="font-semibold">
+              Fullscreen violations
+            </p>
+
+            <p className="mt-1">
+              {fullscreenViolations} /{" "}
+              {MAX_FULLSCREEN_VIOLATIONS}
+            </p>
+
+            <p className="mt-2 text-xs">
+              Every time you exit fullscreen,
+              one violation will be counted.
+              On the 5th violation, your exam
+              will be automatically submitted.
+            </p>
+
+          </div>
+
+          <button
+            type="button"
+            onClick={enterFullscreen}
+            disabled={submitting}
+            className="btn-blue mt-6 w-full px-6 py-3 text-sm font-semibold disabled:opacity-50"
+          >
+            Enter Fullscreen & Continue
+          </button>
+
+        </div>
+
+      </div>
+    )
+  }
+
+  // =========================================================
   // PROGRESS
   // =========================================================
 
@@ -453,7 +735,6 @@ function Exam() {
             </span>
           </Link>
 
-
           {/* Test information */}
 
           <div className="text-center">
@@ -471,7 +752,6 @@ function Exam() {
             </p>
 
           </div>
-
 
           {/* Student + Attempt */}
 
@@ -499,7 +779,6 @@ function Exam() {
 
         </div>
 
-
         {/* Progress */}
 
         <div className="h-1 bg-gray-100">
@@ -515,12 +794,41 @@ function Exam() {
 
       </header>
 
-
       {/* =====================================================
           MAIN
       ===================================================== */}
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+
+        {/* Security warning */}
+
+        {fullscreenViolations > 0 && (
+          <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-800 text-sm">
+
+            <p className="font-semibold">
+              Fullscreen warning
+            </p>
+
+            <p className="mt-1">
+              You have exited fullscreen{" "}
+              {fullscreenViolations} time
+              {fullscreenViolations === 1
+                ? ""
+                : "s"}.
+              {" "}
+              {MAX_FULLSCREEN_VIOLATIONS -
+                fullscreenViolations}{" "}
+              violation
+              {MAX_FULLSCREEN_VIOLATIONS -
+                fullscreenViolations ===
+              1
+                ? ""
+                : "s"}{" "}
+              remaining.
+            </p>
+
+          </div>
+        )}
 
         {/* Error */}
 
@@ -530,9 +838,7 @@ function Exam() {
           </div>
         )}
 
-
         <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-
 
           {/* =================================================
               QUESTION
@@ -546,7 +852,6 @@ function Exam() {
                 Question{" "}
                 {currentQuestion + 1}
               </span>
-
 
               <div className="flex items-center gap-2">
 
@@ -571,13 +876,11 @@ function Exam() {
 
             </div>
 
-
             {/* Question text */}
 
             <h2 className="mt-8 text-xl font-semibold leading-9 text-gray-900 md:text-2xl">
               {question.question_text}
             </h2>
-
 
             {/* =================================================
                 MCQ
@@ -629,7 +932,6 @@ function Exam() {
                           )}
                         </span>
 
-
                         <span
                           className={`text-sm font-medium leading-6 ${
                             selected
@@ -651,7 +953,6 @@ function Exam() {
               </div>
             )}
 
-
             {/* =================================================
                 NUMERICAL
             ================================================= */}
@@ -667,7 +968,6 @@ function Exam() {
                 >
                   Enter your numerical answer
                 </label>
-
 
                 <input
                   id={`answer-${question.id}`}
@@ -693,7 +993,6 @@ function Exam() {
               </div>
             )}
 
-
             {/* =================================================
                 NAVIGATION
             ================================================= */}
@@ -715,7 +1014,6 @@ function Exam() {
               >
                 ← Previous
               </button>
-
 
               {currentQuestion <
               questions.length - 1 ? (
@@ -752,7 +1050,6 @@ function Exam() {
 
           </section>
 
-
           {/* =================================================
               QUESTION PALETTE
           ================================================= */}
@@ -772,7 +1069,6 @@ function Exam() {
 
             </div>
 
-
             {/* Progress */}
 
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-100">
@@ -785,7 +1081,6 @@ function Exam() {
               />
 
             </div>
-
 
             {/* Palette */}
 
@@ -831,7 +1126,6 @@ function Exam() {
 
             </div>
 
-
             {/* Legend */}
 
             <div className="mt-6 space-y-2.5 border-t border-gray-100 pt-5 text-xs text-gray-600">
@@ -843,14 +1137,12 @@ function Exam() {
                 </span>
               </div>
 
-
               <div className="flex items-center gap-2.5">
                 <span className="h-3.5 w-3.5 rounded bg-green-100 border border-green-300" />
                 <span className="font-medium text-green-700">
                   Answered
                 </span>
               </div>
-
 
               <div className="flex items-center gap-2.5">
                 <span className="h-3.5 w-3.5 rounded bg-white border border-gray-200" />
