@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, ForeignKey
+from sqlalchemy import Column, Integer, String, ForeignKey, Boolean
+
 from database import Base
 
 
@@ -13,6 +14,13 @@ class Option(Base):
         nullable=False
     )
 
-    option_text = Column(String, nullable=False)
+    option_text = Column(
+        String,
+        nullable=False
+    )
 
-    is_correct = Column(Integer, nullable=False)
+    is_correct = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )

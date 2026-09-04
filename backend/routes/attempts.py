@@ -613,3 +613,157 @@ def get_attempt_result(
 
         "question_results": question_results
     }
+
+# =========================================================
+# ADMIN — GET ALL RESULTS
+# =========================================================
+
+@router.get("/admin/results")
+def get_all_results(
+    db: Session = Depends(get_db)
+):
+    attempts = (
+        db.query(Attempt)
+        .filter(Attempt.status == "submitted")
+        .order_by(Attempt.submitted_at.desc())
+        .all()
+    )
+
+    results = []
+
+    for attempt in attempts:
+
+        student = (
+            db.query(Student)
+            .filter(Student.id == attempt.student_id)
+            .first()
+        )
+
+        test = (
+            db.query(Test)
+            .filter(Test.id == attempt.test_id)
+            .first()
+        )
+
+        questions = (
+            db.query(Question)
+            .filter(Question.test_id == attempt.test_id)
+            .all()
+        )
+
+        answers = (
+            db.query(Answer)
+            .filter(Answer.attempt_id == attempt.id)
+            .all()
+        )
+
+        answer_map = {
+            answer.question_id: answer
+            for answer in answers
+        }
+
+        score = 0
+        correct_answers = 0
+        wrong_answers = 0
+        unanswered_questions = 0
+        total_marks = 0
+
+        for question in questions:
+
+            total_marks += question.marks
+
+            student_answer = answer_map.get(question.id)
+
+            # -------------------------
+            # Unanswered
+            # -------------------------
+
+            if not student_answer:
+                unanswered_questions += 1
+                continue
+
+            # -------------------------
+            # MCQ
+            # -------------------------
+
+            if question.question_type == "mcq":
+
+                selected_option = (
+                    db.query(Option)
+                    .filter(
+                        Option.id == student_answer.option_id,
+                        Option.question_id == question.id
+                    )
+                    .first()
+                )
+
+                if selected_option and selected_option.is_correct:
+
+                    correct_answers += 1
+                    score += question.marks
+
+                else:
+
+                    wrong_answers += 1
+                    score -= 1
+
+            # -------------------------
+            # Numerical
+            # -------------------------
+
+            elif question.question_type == "numerical":
+
+                student_value = student_answer.answer_value
+                correct_value = question.correct_answer
+
+                is_correct = (
+                    student_value is not None
+                    and correct_value is not None
+                    and student_value.strip() == correct_value.strip()
+                )
+
+                if is_correct:
+
+                    correct_answers += 1
+                    score += question.marks
+
+                else:
+
+                    wrong_answers += 1
+
+        # -------------------------
+        # Percentage
+        # -------------------------
+
+        percentage = 0
+
+        if total_marks > 0:
+            percentage = round(
+                (score / total_marks) * 100,
+                2
+            )
+
+        results.append({
+            "attempt_id": attempt.id,
+
+            "student_id": attempt.student_id,
+            "student_name": student.name if student else None,
+            "student_email": student.email if student else None,
+
+            "test_id": attempt.test_id,
+            "test_title": test.title if test else None,
+
+            "score": score,
+            "total_marks": total_marks,
+            "percentage": percentage,
+
+            "correct_answers": correct_answers,
+            "wrong_answers": wrong_answers,
+            "unanswered_questions": unanswered_questions,
+
+            "status": attempt.status,
+            "started_at": attempt.started_at,
+            "submitted_at": attempt.submitted_at
+        })
+
+    return results

@@ -72,6 +72,7 @@ function Exam() {
   const [currentQuestion, setCurrentQuestion] = useState(0)
   const [answers, setAnswers] = useState({})
   const [loading, setLoading] = useState(Boolean(attemptId))
+  const [timeLeft, setTimeLeft] = useState(null)
   const [savingQuestionId, setSavingQuestionId] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
@@ -203,6 +204,48 @@ function Exam() {
     subject,
     test,
   ])
+  // =========================================================
+// EXAM COUNTDOWN TIMER
+// =========================================================
+
+useEffect(() => {
+  if (!attempt || !test?.duration_minutes) {
+    return
+  }
+
+  const durationSeconds = Number(test.duration_minutes) * 60
+
+  setTimeLeft(durationSeconds)
+
+  const timer = setInterval(() => {
+    setTimeLeft((current) => {
+      if (current === null) {
+        return null
+      }
+
+      if (current <= 1) {
+        clearInterval(timer)
+        return 0
+      }
+
+      return current - 1
+    })
+  }, 1000)
+
+  return () => {
+    clearInterval(timer)
+  }
+}, [attempt, test?.duration_minutes])
+
+// =========================================================
+// AUTO SUBMIT WHEN TIME EXPIRES
+// =========================================================
+
+useEffect(() => {
+  if (timeLeft === 0) {
+    autoSubmitExam()
+  }
+}, [timeLeft])
 
   // =========================================================
   // QUESTIONS
@@ -754,6 +797,9 @@ function Exam() {
           </div>
 
           {/* Student + Attempt */}
+          {/* Student + Attempt */}
+
+          <div className="flex items-center gap-3"></div>
 
           <div className="flex items-center gap-3">
 
@@ -774,6 +820,13 @@ function Exam() {
             <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-600">
               Attempt #{attemptId}
             </div>
+            {timeLeft !== null && (
+  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-600">
+    ⏱️{" "}
+    {String(Math.floor(timeLeft / 60)).padStart(2, "0")}:
+    {String(timeLeft % 60).padStart(2, "0")}
+  </div>
+)}
 
           </div>
 
