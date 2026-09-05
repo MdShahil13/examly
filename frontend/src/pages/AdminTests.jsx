@@ -936,13 +936,9 @@ function AdminTests() {
                     NEET
                   </option>
 
-                  <option value="School">
-                    School
-                  </option>
-
-                  <option value="Mock">
-                    Mock Test
-                  </option>
+                  <option value="COMMON">
+                    Common
+                   </option>
 
                 </select>
 
@@ -1150,12 +1146,8 @@ function AdminTests() {
                     NEET
                   </option>
 
-                  <option value="School">
-                    School
-                  </option>
-
-                  <option value="Mock">
-                    Mock Test
+                  <option value="COMMON">
+                    Common
                   </option>
 
                 </select>

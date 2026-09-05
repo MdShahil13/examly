@@ -7,6 +7,7 @@ from routes.answers import router as answer_router
 from routes.attempts import router as attempt_router
 from routes.students import router as student_router
 from routes.dashboard import router as dashboard_router
+from routes import admin
 
 
 app = FastAPI(
@@ -35,6 +36,7 @@ app.include_router(answer_router)
 app.include_router(attempt_router)
 app.include_router(student_router)
 app.include_router(dashboard_router)
+app.include_router(admin.router)
 
 
 @app.get("/")

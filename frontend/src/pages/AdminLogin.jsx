@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { getApiError } from "../api/client"
 
 function AdminLogin() {
   const navigate = useNavigate()
@@ -7,27 +8,67 @@ function AdminLogin() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
-  function handleLogin(event) {
+  async function handleLogin(event) {
     event.preventDefault()
     setError("")
 
-    // Temporary admin login for the Admin Panel foundation.
-    // We will replace this with proper backend authentication later.
-    if (username === "admin" && password === "admin123") {
+    if (!username.trim()) {
+      setError("Username is required.")
+      return
+    }
+
+    if (!password) {
+      setError("Password is required.")
+      return
+    }
+
+    try {
+      setLoading(true)
+
+      const response = await fetch(
+        "http://127.0.0.1:8000/admin/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username: username.trim(),
+            password,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail ||
+          "Invalid admin username or password."
+        )
+      }
+
       localStorage.setItem(
         "examly_admin",
         JSON.stringify({
-          username: "admin",
-          role: "admin",
+          username: data.username,
+          role: data.role,
         })
       )
 
       navigate("/admin/dashboard")
-      return
+    } catch (error) {
+      setError(
+        getApiError(
+          error,
+          "Unable to login. Please try again."
+        )
+      )
+    } finally {
+      setLoading(false)
     }
-
-    setError("Invalid admin username or password.")
   }
 
   return (
@@ -71,7 +112,10 @@ function AdminLogin() {
 
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form
+            onSubmit={handleLogin}
+            className="space-y-5"
+          >
 
             {/* Username */}
             <div>
@@ -83,10 +127,13 @@ function AdminLogin() {
               <input
                 type="text"
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) =>
+                  setUsername(event.target.value)
+                }
                 placeholder="Enter admin username"
                 className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4f6ef7] focus:ring-4 focus:ring-blue-50"
                 autoComplete="username"
+                disabled={loading}
               />
 
             </div>
@@ -101,10 +148,13 @@ function AdminLogin() {
               <input
                 type="password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) =>
+                  setPassword(event.target.value)
+                }
                 placeholder="Enter admin password"
                 className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4f6ef7] focus:ring-4 focus:ring-blue-50"
                 autoComplete="current-password"
+                disabled={loading}
               />
 
             </div>
@@ -119,29 +169,15 @@ function AdminLogin() {
             {/* Login */}
             <button
               type="submit"
-              className="btn-blue w-full py-3.5 text-sm shadow-lg shadow-blue-500/20"
+              disabled={loading}
+              className="btn-blue w-full py-3.5 text-sm shadow-lg shadow-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Login to Admin Panel
+              {loading
+                ? "Signing in..."
+                : "Login to Admin Panel"}
             </button>
 
           </form>
-
-          {/* Temporary credentials notice */}
-          <div className="mt-6 rounded-xl bg-blue-50 border border-blue-100 p-4">
-
-            <p className="text-xs font-semibold text-blue-700">
-              Development Login
-            </p>
-
-            <p className="mt-1 text-xs text-blue-600">
-              Username: admin
-            </p>
-
-            <p className="text-xs text-blue-600">
-              Password: admin123
-            </p>
-
-          </div>
 
         </div>
 
