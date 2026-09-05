@@ -16,11 +16,12 @@ def create_test(
     db: Session = Depends(get_db)
 ):
     new_test = Test(
-        title=test.title,
-        exam_type=test.exam_type,
-        subject=test.subject,
-        duration_minutes=test.duration_minutes
-    )
+    title=test.title,
+    exam_type=test.exam_type,
+    subject=test.subject,
+    duration_minutes=test.duration_minutes,
+    school_name=test.school_name
+)
 
     db.add(new_test)
     db.commit()
@@ -31,13 +32,15 @@ def create_test(
         "title": new_test.title,
         "exam_type": new_test.exam_type,
         "subject": new_test.subject,
-        "duration_minutes": new_test.duration_minutes
+        "duration_minutes": new_test.duration_minutes,
+        "school_name": new_test.school_name
     }
 
 
 @router.get("/tests")
 def get_tests(
     exam_type: str | None = None,
+    school_name: str | None = None,
     db: Session = Depends(get_db)
 ):
     query = db.query(Test)
@@ -56,6 +59,10 @@ def get_tests(
                 Test.exam_type == "COMMON"
             )
         )
+    if school_name:
+        query = query.filter(
+        Test.school_name == school_name
+    )
 
     return query.all()
 
@@ -82,7 +89,8 @@ def get_test(
         "title": test.title,
         "exam_type": test.exam_type,
         "subject": test.subject,
-        "duration_minutes": test.duration_minutes
+        "duration_minutes": test.duration_minutes,
+        "school_name": test.school_name
     }
 
 @router.put("/tests/{test_id}")
@@ -107,6 +115,7 @@ def update_test(
     existing_test.exam_type = test.exam_type
     existing_test.subject = test.subject
     existing_test.duration_minutes = test.duration_minutes
+    existing_test.school_name = test.school_name
 
     db.commit()
     db.refresh(existing_test)
@@ -116,7 +125,8 @@ def update_test(
         "title": existing_test.title,
         "exam_type": existing_test.exam_type,
         "subject": existing_test.subject,
-        "duration_minutes": existing_test.duration_minutes
+        "duration_minutes": existing_test.duration_minutes,
+        "school_name": existing_test.school_name
     }
 
 @router.delete("/tests/{test_id}")

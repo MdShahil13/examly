@@ -6,6 +6,17 @@ function MockTests() {
   const location = useLocation()
 
   const exam = location.state?.exam || "JEE"
+  const storedStudent = localStorage.getItem("examly_student")
+
+let student = null
+
+try {
+  student = storedStudent
+    ? JSON.parse(storedStudent)
+    : null
+} catch {
+  student = null
+}
 
   const [tests, setTests] = useState([])
   const [loading, setLoading] = useState(true)
@@ -20,7 +31,10 @@ function MockTests() {
         setError("")
 
         // Get only tests belonging to the selected exam
-        const testList = await getTests(exam)
+        const testList = await getTests(
+              exam,
+              student?.school_name
+)
 
         const testsWithCounts = await Promise.all(
           testList.map(async (test) => {

@@ -29,3 +29,9 @@ class Test(Base):
         nullable=False,
         default=30
     )
+
+    school_name = Column(
+    String,
+    nullable=False,
+    default="Demo School"
+)

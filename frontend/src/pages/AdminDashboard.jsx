@@ -6,6 +6,7 @@ import {
   getTests,
   getTestQuestions,
   getApiError,
+  updateStudentStatus,
 } from "../api/client"
 
 function AdminDashboard() {
@@ -38,6 +39,7 @@ function AdminDashboard() {
 
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
+  const [schoolName, setSchoolName] = useState("")
 
   const [savingStudent, setSavingStudent] = useState(false)
   const [studentError, setStudentError] = useState("")
@@ -130,6 +132,7 @@ function AdminDashboard() {
 
     const cleanName = name.trim()
     const cleanEmail = email.trim().toLowerCase()
+    const cleanSchoolName = schoolName.trim()
 
     if (!cleanName) {
       setStudentError("Student name is required.")
@@ -141,12 +144,18 @@ function AdminDashboard() {
       return
     }
 
+    if (!cleanSchoolName) {
+     setStudentError("School name is required.")
+    return
+    }
+ 
     try {
       setSavingStudent(true)
 
       const newStudent = await createStudent(
         cleanName,
-        cleanEmail
+        cleanEmail,
+        cleanSchoolName
       )
 
       setStudents((currentStudents) => [
@@ -156,6 +165,7 @@ function AdminDashboard() {
 
       setName("")
       setEmail("")
+      setSchoolName("")
 
       setStudentSuccess(
         `Student "${newStudent.name}" created successfully.`
@@ -171,6 +181,28 @@ function AdminDashboard() {
       setSavingStudent(false)
     }
   }
+  async function handleToggleStudentStatus(student) {
+    try {
+      const updatedStudent = await updateStudentStatus(
+        student.id,
+        !student.is_active
+      )
+
+      setStudents((currentStudents) =>
+        currentStudents.map((currentStudent) =>
+          currentStudent.id === updatedStudent.id
+            ? updatedStudent
+            : currentStudent
+        )
+      )
+    } catch (error) {
+      console.error(
+        "Failed to update student status:",
+        error
+      )
+    }
+  }
+  
 
   function closeStudentForm() {
     if (savingStudent) {
@@ -180,6 +212,7 @@ function AdminDashboard() {
     setShowStudentForm(false)
     setName("")
     setEmail("")
+    setSchoolName("")
     setStudentError("")
     setStudentSuccess("")
   }
@@ -579,11 +612,19 @@ function AdminDashboard() {
 
                             <td className="px-6 py-4">
 
-                              <span className="tag-green inline-flex rounded-full px-3 py-1 text-xs font-semibold">
-                                Active
-                              </span>
+                               <button
+                                 type="button"
+                                  onClick={() => handleToggleStudentStatus(student)}
+                                   className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold transition ${
+                                    student.is_active
+                                       ? "tag-green hover:opacity-80"
+                                        : "bg-red-50 text-red-600 hover:bg-red-100"
+                                       }`}
+                                     >
+                                   {student.is_active ? "Active" : "Inactive"}
+                              </button>
 
-                            </td>
+                             </td>
 
                           </tr>
 
@@ -691,6 +732,25 @@ function AdminDashboard() {
 
               </div>
 
+              {/* School */}
+
+<div>
+
+  <label className="mb-2 block text-sm font-medium text-gray-700">
+    School Name
+  </label>
+
+  <input
+    type="text"
+    value={schoolName}
+    onChange={(event) =>
+      setSchoolName(event.target.value)
+    }
+    placeholder="e.g. ABC School"
+    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4f6ef7] focus:ring-4 focus:ring-blue-50"
+  />
+
+</div>
               {/* Error */}
 
               {studentError && (

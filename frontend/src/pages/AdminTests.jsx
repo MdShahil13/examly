@@ -24,7 +24,7 @@ function AdminTests() {
   const [examType, setExamType] = useState("JEE")
   const [subject, setSubject] = useState("Physics")
   const [duration, setDuration] = useState(30)
-
+  const [schoolName, setSchoolName] = useState("")
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState("")
   const [success, setSuccess] = useState("")
@@ -104,6 +104,7 @@ function AdminTests() {
     setExamType("JEE")
     setSubject("Physics")
     setDuration(30)
+    setSchoolName("")
     setFormError("")
     setSuccess("")
     setShowForm(true)
@@ -119,6 +120,7 @@ function AdminTests() {
     setExamType("JEE")
     setSubject("Physics")
     setDuration(30)
+    setSchoolName("")
     setFormError("")
   }
 
@@ -132,6 +134,7 @@ function AdminTests() {
     const cleanExamType = examType.trim()
     const cleanSubject = subject.trim()
     const cleanDuration = Number(duration)
+    const cleanSchoolName = schoolName.trim()
 
     if (!cleanTitle) {
       setFormError("Test title is required.")
@@ -155,6 +158,11 @@ function AdminTests() {
       return
     }
 
+    if (!cleanSchoolName) {
+      setFormError("School name is required.")
+      return
+    }
+
     try {
       setSaving(true)
 
@@ -173,6 +181,7 @@ function AdminTests() {
             exam_type: cleanExamType,
             subject: cleanSubject,
             duration_minutes: cleanDuration,
+            school_name: cleanSchoolName,
           }),
         }
       )
@@ -203,6 +212,7 @@ function AdminTests() {
       setExamType("JEE")
       setSubject("Physics")
       setDuration(30)
+      setSchoolName("")
     } catch (error) {
       console.error("Failed to create test:", error)
 
@@ -293,6 +303,7 @@ function AdminTests() {
             exam_type: cleanExamType,
             subject: cleanSubject,
             duration_minutes: cleanDuration,
+            school_name: editingTest.school_name,
           }),
         }
       )
@@ -988,6 +999,24 @@ function AdminTests() {
                   onChange={(event) =>
                     setDuration(event.target.value)
                   }
+                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4f6ef7] focus:ring-4 focus:ring-blue-50"
+                />
+
+              </div>
+
+              <div>
+
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  School Name
+                </label>
+
+                <input
+                  type="text"
+                  value={schoolName}
+                  onChange={(event) =>
+                    setSchoolName(event.target.value)
+                  }
+                  placeholder="e.g. ABC School"
                   className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4f6ef7] focus:ring-4 focus:ring-blue-50"
                 />
 

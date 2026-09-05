@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Boolean, Column, Integer, String
 from database import Base
 
 
@@ -21,4 +21,15 @@ class Student(Base):
         unique=True,
         nullable=False,
         index=True
+    )
+
+    school_name = Column(
+        String,
+        nullable=False
+    )
+
+    is_active = Column(
+        Boolean,
+        nullable=False,
+        default=True
     )

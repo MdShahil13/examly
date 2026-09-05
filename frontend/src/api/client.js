@@ -11,16 +11,18 @@ const api = axios.create({
 // TESTS
 // =========================================================
 
-export async function getTests(examType) {
+export async function getTests(examType, schoolName) {
   const { data } = await api.get("/tests", {
     params: {
       exam_type: examType,
+      ...(schoolName
+        ? { school_name: schoolName }
+        : {}),
     },
   })
 
   return data
 }
-
 
 // =========================================================
 // TEST QUESTIONS
@@ -70,18 +72,14 @@ export async function loginStudent(email) {
 // Do NOT call this from the student login page.
 // =========================================================
 
-export async function createStudent(name, email) {
-  const { data } = await api.post(
-    "/admin/students",
-    null,
-    {
-      params: {
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-      },
-    }
-  )
-
+export async function createStudent(name, email, schoolName) {
+  const { data } = await api.post("/admin/students", null, {
+    params: {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      school_name: schoolName.trim(),
+    },
+  })
   return data
 }
 
@@ -111,7 +109,19 @@ export async function getStudent(studentId) {
   return data
 }
 
+export async function updateStudentStatus(studentId, isActive) {
+  const { data } = await api.put(
+    `/admin/students/${studentId}/status`,
+    null,
+    {
+      params: {
+        is_active: isActive,
+      },
+    }
+  )
 
+  return data
+}
 // =========================================================
 // ATTEMPTS
 // =========================================================

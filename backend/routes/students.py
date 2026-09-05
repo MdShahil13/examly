@@ -16,6 +16,7 @@ router = APIRouter()
 def create_student(
     name: str,
     email: str,
+    school_name: str,
     db: Session = Depends(get_db)
 ):
     clean_name = name.strip()
@@ -31,6 +32,13 @@ def create_student(
         raise HTTPException(
             status_code=400,
             detail="Student email is required"
+        )
+    clean_school_name = school_name.strip()
+
+    if not clean_school_name:
+        raise HTTPException(
+            status_code=400,
+            detail="School name is required"
         )
 
     # Check duplicate email
@@ -48,7 +56,9 @@ def create_student(
 
     student = Student(
         name=clean_name,
-        email=clean_email
+        email=clean_email,
+        school_name=clean_school_name,
+        is_active=True
     )
 
     db.add(student)
@@ -58,9 +68,10 @@ def create_student(
     return {
         "id": student.id,
         "name": student.name,
-        "email": student.email
+        "email": student.email,
+        "school_name": student.school_name,
+        "is_active": student.is_active
     }
-
 
 # =========================================================
 # ADMIN: GET ALL STUDENTS
@@ -80,11 +91,42 @@ def get_students(
         {
             "id": student.id,
             "name": student.name,
-            "email": student.email
+            "email": student.email,
+            "school_name": student.school_name,
+            "is_active": student.is_active
         }
         for student in students
     ]
+@router.put("/admin/students/{student_id}/status")
+def update_student_status(
+    student_id: int,
+    is_active: bool,
+    db: Session = Depends(get_db)
+):
+    student = (
+        db.query(Student)
+        .filter(Student.id == student_id)
+        .first()
+    )
 
+    if not student:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found"
+        )
+
+    student.is_active = is_active
+
+    db.commit()
+    db.refresh(student)
+
+    return {
+        "id": student.id,
+        "name": student.name,
+        "email": student.email,
+        "school_name": student.school_name,
+        "is_active": student.is_active
+    }
 
 # =========================================================
 # GET ONE STUDENT
@@ -110,7 +152,9 @@ def get_student(
     return {
         "id": student.id,
         "name": student.name,
-        "email": student.email
+        "email": student.email,
+        "school_name": student.school_name,
+        "is_active": student.is_active
     }
 
 
@@ -147,9 +191,16 @@ def student_login(
             status_code=404,
             detail="Student not found. Please contact your administrator."
         )
+    if not student.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is currently inactive. Please contact your administrator."
+        )
 
     return {
         "id": student.id,
         "name": student.name,
-        "email": student.email
+        "email": student.email,
+        "school_name": student.school_name,
+        "is_active": student.is_active
     }

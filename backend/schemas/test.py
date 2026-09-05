@@ -6,3 +6,4 @@ class TestCreate(BaseModel):
     exam_type: str = "JEE"
     subject: str = "Physics"
     duration_minutes: int = 30
+    school_name: str = "Demo School"
