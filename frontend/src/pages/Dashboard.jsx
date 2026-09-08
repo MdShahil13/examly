@@ -75,8 +75,8 @@ function Dashboard() {
         setError("")
 
         const response = await fetch(
-          `http://127.0.0.1:8000/students/${student.id}/dashboard`
-        )
+  `${import.meta.env.VITE_API_BASE_URL}/students/${student.id}/dashboard`
+)
 
         if (!response.ok) {
           throw new Error(
