@@ -573,11 +573,11 @@ function SummaryCard({
 // QUESTION REVIEW
 // =========================================================
 
+
 function QuestionReview({
   question,
   number,
 }) {
-
   const questionText =
     question.question_text ||
     `Question ${number}`
@@ -588,19 +588,24 @@ function QuestionReview({
   const isNumerical =
     questionType === "numerical"
 
-  // Backend already gives us this
   const isAnswered =
     question.is_answered === true
 
   const isCorrect =
     question.is_correct === true
 
-  // Backend field names
   const studentAnswer =
     question.your_answer
 
   const correctAnswer =
     question.correct_answer
+
+  // Explanation from backend
+  const explanation =
+    question.explanation ||
+    question.explanation_text ||
+    question.question?.explanation ||
+    ""
 
   return (
     <div className="card overflow-hidden">
@@ -616,7 +621,6 @@ function QuestionReview({
           </div>
 
           <div>
-
             <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
               {isNumerical ? "Numerical" : "MCQ"}
             </p>
@@ -624,39 +628,29 @@ function QuestionReview({
             <p className="mt-1 font-semibold text-gray-900 leading-6">
               {questionText}
             </p>
-
           </div>
 
         </div>
 
-        {/* Status */}
-
         <div className="shrink-0">
 
           {!isAnswered ? (
-
             <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-700">
               Unanswered
             </span>
-
           ) : isCorrect ? (
-
             <span className="rounded-full bg-green-50 border border-green-200 px-3 py-1 text-xs font-semibold text-green-700">
               ✓ Correct
             </span>
-
           ) : (
-
             <span className="rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-700">
               ✕ Wrong
             </span>
-
           )}
 
         </div>
 
       </div>
-
 
       {/* Answer Area */}
 
@@ -679,15 +673,12 @@ function QuestionReview({
           </p>
 
           <p className="mt-2 font-semibold text-gray-900">
-
             {!isAnswered
               ? "Not answered"
               : formatAnswer(studentAnswer)}
-
           </p>
 
         </div>
-
 
         {/* Correct Answer */}
 
@@ -698,14 +689,42 @@ function QuestionReview({
           </p>
 
           <p className="mt-2 font-semibold text-gray-900">
-
             {correctAnswer !== null &&
             correctAnswer !== undefined &&
             correctAnswer !== ""
               ? formatAnswer(correctAnswer)
               : "Correct answer not provided"}
-
           </p>
+
+        </div>
+
+      </div>
+
+      {/* Explanation Section */}
+
+      <div className="px-6 pb-6">
+
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
+
+          <div className="flex items-center gap-2">
+
+            <span className="text-xl">💡</span>
+
+            <h3 className="font-bold text-blue-900">
+              Explanation
+            </h3>
+
+          </div>
+
+          {explanation ? (
+            <p className="mt-3 text-sm leading-7 text-gray-700 whitespace-pre-line">
+              {explanation}
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-amber-700">
+              Explanation is not available from the server.
+            </p>
+          )}
 
         </div>
 
@@ -714,7 +733,6 @@ function QuestionReview({
     </div>
   )
 }
-
 
 // =========================================================
 // FORMAT ANSWER
