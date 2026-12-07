@@ -308,16 +308,13 @@ def get_attempt(
 # GET FINAL RESULT + QUESTION REVIEW
 # =========================================================
 
+
 @router.get("/attempts/{attempt_id}/result")
 def get_attempt_result(
     attempt_id: int,
     db: Session = Depends(get_db)
 ):
-
-    # -----------------------------------------------------
     # Find attempt
-    # -----------------------------------------------------
-
     attempt = (
         db.query(Attempt)
         .filter(Attempt.id == attempt_id)
@@ -330,30 +327,21 @@ def get_attempt_result(
             detail="Attempt not found"
         )
 
-    # -----------------------------------------------------
     # Result only after submission
-    # -----------------------------------------------------
-
     if attempt.status != "submitted":
         raise HTTPException(
             status_code=400,
             detail="Exam has not been submitted yet"
         )
 
-    # -----------------------------------------------------
     # Get questions
-    # -----------------------------------------------------
-
     questions = (
         db.query(Question)
         .filter(Question.test_id == attempt.test_id)
         .all()
     )
 
-    # -----------------------------------------------------
     # Get student's answers
-    # -----------------------------------------------------
-
     answers = (
         db.query(Answer)
         .filter(Answer.attempt_id == attempt.id)
@@ -365,10 +353,7 @@ def get_attempt_result(
         for answer in answers
     }
 
-    # -----------------------------------------------------
     # Counters
-    # -----------------------------------------------------
-
     correct_answers = 0
     wrong_answers = 0
     unanswered_questions = 0
@@ -378,82 +363,62 @@ def get_attempt_result(
 
     question_results = []
 
-    # =====================================================
-    # CHECK EVERY QUESTION
-    # =====================================================
-
+    # Check every question
     for question in questions:
 
         total_marks += question.marks
 
         student_answer = answer_map.get(question.id)
 
-        # =================================================
-        # UNANSWERED
-        # =================================================
+        # Find correct option for MCQ
+        correct_option = None
 
+        if question.question_type == "mcq":
+            correct_option = (
+                db.query(Option)
+                .filter(
+                    Option.question_id == question.id,
+                    Option.is_correct == True
+                )
+                .first()
+            )
+
+        # Common question information
+        question_data = {
+            "question_id": question.id,
+            "question_text": question.question_text,
+            "question_type": question.question_type,
+            "explanation": question.explanation,
+            "your_answer": None,
+            "correct_answer": None,
+            "is_answered": False,
+            "is_correct": False,
+            "marks": question.marks,
+            "marks_obtained": 0
+        }
+
+        # Unanswered question
         if not student_answer:
 
             unanswered_questions += 1
 
-            question_results.append({
-                "question_id": question.id,
-                "question_text": question.question_text,
-                "question_type": question.question_type,
-
-                "your_answer": None,
-                "correct_answer": None,
-
-                "is_answered": False,
-                "is_correct": False,
-
-                "marks": question.marks,
-                "marks_obtained": 0
-            })
-
-            # -------------------------------------------------
-            # Show correct answer for unanswered MCQ
-            # -------------------------------------------------
-
             if question.question_type == "mcq":
-
-                correct_option = (
-                    db.query(Option)
-                    .filter(
-                        Option.question_id == question.id,
-                        Option.is_correct == True
-                    )
-                    .first()
-                )
-
                 if correct_option:
-
-                    question_results[-1]["correct_answer"] = {
+                    question_data["correct_answer"] = {
                         "option_id": correct_option.id,
                         "option_text": correct_option.option_text
                     }
 
-            # -------------------------------------------------
-            # Show correct numerical answer
-            # -------------------------------------------------
-
             elif question.question_type == "numerical":
-
-                question_results[-1]["correct_answer"] = (
+                question_data["correct_answer"] = (
                     question.correct_answer
                 )
 
+            question_results.append(question_data)
             continue
 
-        # =================================================
         # MCQ
-        # =================================================
-
         if question.question_type == "mcq":
-
-            # -------------------------------------------------
-            # Student selected option
-            # -------------------------------------------------
 
             selected_option = (
                 db.query(Option)
@@ -464,70 +429,37 @@ def get_attempt_result(
                 .first()
             )
 
-            # -------------------------------------------------
-            # Correct option
-            # -------------------------------------------------
-
-            correct_option = (
-                db.query(Option)
-                .filter(
-                    Option.question_id == question.id,
-                    Option.is_correct == True
-                )
-                .first()
-            )
-
             is_correct = (
                 selected_option is not None
                 and selected_option.is_correct
             )
 
             if is_correct:
-
                 correct_answers += 1
                 score += question.marks
                 marks_obtained = question.marks
-
             else:
-
                 wrong_answers += 1
                 score -= 1
                 marks_obtained = -1
 
-            question_results.append({
-                "question_id": question.id,
-                "question_text": question.question_text,
-                "question_type": question.question_type,
+            question_data["your_answer"] = (
+                {
+                    "option_id": selected_option.id,
+                    "option_text": selected_option.option_text
+                }
+                if selected_option else None
+            )
 
-                "your_answer": (
-                    {
-                        "option_id": selected_option.id,
-                        "option_text": selected_option.option_text
-                    }
-                    if selected_option
-                    else None
-                ),
+            question_data["correct_answer"] = (
+                {
+                    "option_id": correct_option.id,
+                    "option_text": correct_option.option_text
+                }
+                if correct_option else None
+            )
 
-                "correct_answer": (
-                    {
-                        "option_id": correct_option.id,
-                        "option_text": correct_option.option_text
-                    }
-                    if correct_option
-                    else None
-                ),
-
-                "is_answered": True,
-                "is_correct": is_correct,
-
-                "marks": question.marks,
-                "marks_obtained": marks_obtained
-            })
-
-        # =================================================
-        # NUMERICAL
-        # =================================================
-
+        # Numerical
         elif question.question_type == "numerical":
 
             student_value = student_answer.answer_value
@@ -540,58 +472,39 @@ def get_attempt_result(
             )
 
             if is_correct:
-
                 correct_answers += 1
                 score += question.marks
                 marks_obtained = question.marks
-
             else:
-
                 wrong_answers += 1
                 marks_obtained = 0
 
-            question_results.append({
-                "question_id": question.id,
-                "question_text": question.question_text,
-                "question_type": question.question_type,
+            question_data["your_answer"] = student_value
+            question_data["correct_answer"] = correct_value
 
-                "your_answer": student_value,
-                "correct_answer": correct_value,
+        question_data["is_answered"] = True
+        question_data["is_correct"] = is_correct
+        question_data["marks_obtained"] = marks_obtained
 
-                "is_answered": True,
-                "is_correct": is_correct,
+        question_results.append(question_data)
 
-                "marks": question.marks,
-                "marks_obtained": marks_obtained
-            })
-
-    # =====================================================
-    # FINAL COUNTS
-    # =====================================================
-
+    # Final counts
     total_questions = len(questions)
 
     answered_questions = (
         total_questions - unanswered_questions
     )
 
-    # =====================================================
-    # PERCENTAGE
-    # =====================================================
-
+    # Percentage
     percentage = 0
 
     if total_marks > 0:
-
         percentage = round(
             (score / total_marks) * 100,
             2
         )
 
-    # =====================================================
-    # RESPONSE
-    # =====================================================
-
+    # Final response
     return {
         "attempt_id": attempt.id,
         "test_id": attempt.test_id,
